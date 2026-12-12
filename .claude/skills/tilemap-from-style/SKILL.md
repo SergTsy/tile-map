@@ -97,6 +97,24 @@ border into the kit's own pixels at a real seam, so neighbours meet. If the uplo
 files to the image service is blocked, the guide can be published from a public repository and
 imported by URL, and the user can upload the reference themselves (Magnific: the upload widget).
 
+### Decoration sprites
+
+Bushes, rocks and flowers come from a sprite sheet: 4 columns x 2 rows on flat magenta. Top row:
+walk-over details (grass tuft, clover, flowers, pebbles); bottom row: obstacles (bush, flowering
+bush, boulder, rock cluster), in this order. Prompt that worked (reference image attached,
+aspect 2:1, count 2):
+
+> Game decoration sprite sheet in the exact art style of the reference image (<style words>,
+> top-down 3/4 view). A grid of 4 columns and 2 rows of equal square cells, one object centered
+> in each cell, small margin around each object, on a flat solid pure magenta background
+> (#FF00FF), no shadows on the background, no grid lines, no text. Top row (small, walk-over
+> details): a tuft of grass, a clover patch, small white and yellow flowers, a few pebbles.
+> Bottom row (larger obstacles): a round leafy bush, a bush with small flowers, a sandy boulder
+> like the cliff rocks, a cluster of three rocks.
+
+Use it with `--decor sheet.png` (and `--decor-density 0.1`). Without a sheet, simple drawn
+sprites in the style's colours are used. Obstacles are placed only where they cannot cut a path.
+
 ## 3b. Fill gaps in the materials with an image model (optional)
 
 When the reference lacks a material (often ground, water, or a second terrain) or a patch cannot
@@ -130,10 +148,11 @@ continue straight from under the lip; stairs reach from a plateau down to the le
 
 In `out/<name>/`:
 
-- `tileset.png` + `tileset.tsx`: 68 tiles (ground, 47 plateau tops, 16 cliffs, 4 stairs) with a
-  "plateau top" terrain set, so plateaus can be painted by hand in Tiled, and `walkable` and
-  `kind` properties on every tile;
-- `map.tmx`: layers `ground`, `cliffs_1`, `top_1`, `cliffs_2`, `top_2`, ... (draw in this order);
+- `tileset.png` + `tileset.tsx`: 80 tiles (ground, 47 plateau tops, 16 cliffs, 4 stairs,
+  4 shadows, 8 decorations) with a "plateau top" terrain set, so plateaus can be painted by hand
+  in Tiled, and `walkable` and `kind` properties on every tile (obstacles are not walkable);
+- `map.tmx`: layers `ground`, `shadows_0`, `decor_0`, then per level `cliffs_k`, `top_k`,
+  `shadows_k`, `decor_k` (draw in this order);
 - `map.json`: heights, cliffs, stairs and walkable cells for game code;
 - `preview.png`.
 

@@ -4,7 +4,8 @@
 
 Writes into the output folder:
   tileset.png, tileset.tsx   the tiles (with terrain set and walkable flags for Tiled)
-  map.tmx                    the map, layers: ground, cliffs_1, top_1, cliffs_2, top_2, ...
+  map.tmx                    the map, layers: ground, shadows_0, decor_0, cliffs_1, top_1,
+                             shadows_1, decor_1, cliffs_2, ...
   map.json                   heights, cliffs, stairs and walkable cells, for game code
   preview.png                the map drawn from the tiles
 """
@@ -19,12 +20,13 @@ from PIL import Image
 from . import plateau as pl
 from .materials import make_tileable  # noqa: F401  (re-exported for scripts)
 from .tiled import tmx, tsx
-from .tiles34 import Painter34, draw_layers, load_style, tile_layers
+from .tiles34 import Painter34, draw_layers, full_atlas, load_style, tile_layers
 
 COLUMNS = 8
 
 
-def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_rows=None, kit=None):
+def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_rows=None, kit=None,
+          decor_sheet=None, decor_density=None):
     st, data = load_style(style_path)
     m = dict(data.get("map", {}))
     for key, val in (("rows", rows), ("cols", cols), ("levels", levels), ("cliff_rows", cliff_rows)):
@@ -43,7 +45,23 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
         atlas = atlas_from_kit(np.asarray(Image.open(kit_path).convert("RGB")), st.tile, COLUMNS)
     else:
         atlas = Painter34(st).atlas(COLUMNS)
-    layers = tile_layers(p)
+
+    from .decor import DECOR_BLOCKING, decor_from_sheet, place_decor, procedural_decor
+    decor_sheet = decor_sheet or data.get("decor")
+    if decor_sheet:  # sprites cut from a sheet made by an image model
+        dpath = Path(decor_sheet)
+        if not dpath.is_absolute() and not dpath.exists():
+            dpath = Path(style_path).parent / dpath
+        sprites = decor_from_sheet(np.asarray(Image.open(dpath).convert("RGB")), st.tile)
+    else:
+        tex = st.textures
+        sprites = procedural_decor(st.tile, tuple(np.median(tex["top_edge"].reshape(-1, 3), 0)),
+                                   tuple(np.median(tex["cliff"].reshape(-1, 3), 0)), seed)
+    atlas = full_atlas(atlas, st.tile, sprites, COLUMNS)
+    density = decor_density if decor_density is not None else m.get("decor_density", 0.08)
+    decor = place_decor(p, np.random.default_rng(seed + 7), density)
+    blocking = np.isin(decor, [i for i, b in enumerate(DECOR_BLOCKING) if b])
+    layers = tile_layers(p, decor)
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -54,7 +72,10 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
     (out / "map.tmx").write_text(tmx(layers, st.tile, "tileset.tsx",
                                      {"style": name, "seed": seed, "cliff_rows": p.cliff_rows}),
                                  encoding="utf-8")
-    (out / "map.json").write_text(json.dumps({"style": name, "seed": seed, **p.to_json()}), encoding="utf-8")
+    info = p.to_json()
+    info["decor"] = decor.tolist()
+    info["walkable"] = (p.walkable & ~blocking).astype(int).tolist()
+    (out / "map.json").write_text(json.dumps({"style": name, "seed": seed, **info}), encoding="utf-8")
     Image.fromarray(draw_layers(atlas, layers, st.tile, COLUMNS)).save(out / "preview.png")
     return p, atlas, layers
 
@@ -69,6 +90,8 @@ def main(argv=None):
     ap.add_argument("--levels", type=int, help="number of plateau heights above the ground")
     ap.add_argument("--cliff-rows", dest="cliff_rows", type=int, help="cliff height in cells per level")
     ap.add_argument("--kit", help="painted kit picture to cut the tiles from (see tilegen/kit.py)")
+    ap.add_argument("--decor", help="decoration sprite sheet, 4 columns x 2 rows on a flat background")
+    ap.add_argument("--decor-density", dest="decor_density", type=float, help="share of open cells decorated (0..1)")
     ap.add_argument("--materials-only", action="store_true",
                     help="only write materials.png (each material repeated 3x3) to check seams and picks")
     ap.add_argument("-o", "--out", default="out/map")
@@ -81,7 +104,8 @@ def main(argv=None):
         Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8)).save(Path(a.out) / "materials.png")
         print(f"saved {Path(a.out) / 'materials.png'}: " + ", ".join(names) + " (left to right)")
         return
-    p, _, _ = build(a.style, a.out, a.seed, a.rows, a.cols, a.levels, a.cliff_rows, a.kit)
+    p, _, _ = build(a.style, a.out, a.seed, a.rows, a.cols, a.levels, a.cliff_rows, a.kit,
+                    a.decor, a.decor_density)
     print(f"saved to {a.out}: {p.height.shape[1]}x{p.height.shape[0]} cells, "
           f"{int(p.stairs.sum())} stair cells, walkable area connected: {pl.is_walk_connected(p)}")
 

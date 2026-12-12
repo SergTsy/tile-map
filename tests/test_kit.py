@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from tilegen.kit import atlas_from_kit, kit_guide
-from tilegen.tiles34 import CLIFF_FIRST, TILE_COUNT, Painter34, cliff_id, load_style
+from tilegen.tiles34 import BASE_COUNT, Painter34, cliff_id, load_style
 
 STYLE = Path(__file__).resolve().parent.parent / "styles" / "highland-procedural.json"
 
@@ -22,7 +22,7 @@ def test_kit_atlas_and_seams():
     rng = np.random.default_rng(0)
     noisy = np.clip(guide.astype(int) + rng.integers(-25, 26, guide.shape), 0, 255).astype(np.uint8)
     atlas = atlas_from_kit(noisy)
-    assert atlas.shape[0] * atlas.shape[1] // (64 * 64) >= TILE_COUNT
+    assert atlas.shape[0] * atlas.shape[1] // (64 * 64) >= BASE_COUNT
     mid = _tile(atlas, cliff_id("top", "mid"))
     left = _tile(atlas, cliff_id("top", "left"))
     right = _tile(atlas, cliff_id("top", "right"))

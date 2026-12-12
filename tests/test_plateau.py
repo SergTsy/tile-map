@@ -81,9 +81,27 @@ def test_tiled_files(tmp_path):
     tmx = ET.parse(tmp_path / "map.tmx").getroot()
     assert (int(tmx.get("width")), int(tmx.get("height"))) == (22, 16)
     lay = tmx.findall("layer")
-    assert [l.get("name") for l in lay] == ["ground", "cliffs_1", "top_1", "cliffs_2", "top_2"]
+    assert [l.get("name") for l in lay] == ["ground", "shadows_0", "decor_0", "cliffs_1", "top_1", "shadows_1",
+                                            "decor_1", "cliffs_2", "top_2", "shadows_2", "decor_2"]
     for l in lay:
         gids = [int(v) for v in l.find("data").text.replace("\n", "").split(",")]
         assert len(gids) == 22 * 16 and max(gids) <= TILE_COUNT and min(gids) >= 0
     for name in ("tileset.png", "map.json", "preview.png"):
         assert (tmp_path / name).exists()
+
+
+def test_decor_keeps_map_walkable(tmp_path):
+    """Obstacles never cut a path; stairs and their landings stay clear."""
+    import json
+    from tilegen.plateau import Plateau
+    for seed in range(6):
+        build(STYLE, tmp_path, seed=seed, rows=18, cols=26, decor_density=0.5)
+        info = json.loads((tmp_path / "map.json").read_text())
+        H, cl, st = (np.array(info[k]) for k in ("height", "cliff", "stairs"))
+        walk = np.array(info["walkable"]).astype(bool)
+        blocked = (cl == 0) & ~walk
+        assert blocked.any(), "dense decoration placed some obstacles"
+        # treat obstacle cells as cliffs and check the walkable graph again
+        p = Plateau(H, np.where(blocked, 99, cl), np.zeros_like(H), st.astype(bool), info["cliff_rows"], info["levels"])
+        assert is_walk_connected(p)
+        assert not (blocked & st.astype(bool)).any()

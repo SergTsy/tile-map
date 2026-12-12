@@ -2,8 +2,8 @@
 
 The tileset carries a "plateau top" terrain set (Tiled's "mixed" wang set, corners and sides),
 so the plateau can also be painted by hand in Tiled, and a few properties per tile:
-  kind      ground | top | cliff | stairs
-  walkable  true for ground, plateau tops and stairs
+  kind      ground | top | cliff | stairs | shadow | decor
+  walkable  false for cliffs and obstacle decoration (bushes, rocks)
 From Tiled the map goes into most engines: Godot (YATI or Tiled importer plugins), Unity
 (SuperTiled2Unity), Defold, GameMaker, Phaser, and others.
 """
@@ -13,7 +13,8 @@ from xml.sax.saxutils import escape
 import numpy as np
 
 from .layouts import BLOB_MASKS, E, N, NE, NW, S, SE, SW, W
-from .tiles34 import CLIFF_FIRST, STAIR_FIRST, TILE_COUNT, TOP_FIRST
+from .decor import DECOR_BLOCKING, DECOR_NAMES
+from .tiles34 import CLIFF_FIRST, DECOR_FIRST, SHADOW_FIRST, STAIR_FIRST, TILE_COUNT, TOP_FIRST
 
 TILED_VERSION = "1.10"
 
@@ -25,7 +26,11 @@ def _kind(i: int) -> str:
         return "top"
     if i < STAIR_FIRST:
         return "cliff"
-    return "stairs"
+    if i < SHADOW_FIRST:
+        return "stairs"
+    if i < DECOR_FIRST:
+        return "shadow"
+    return "decor"
 
 
 def _wangid(mask: int) -> str:
@@ -44,11 +49,13 @@ def tsx(name: str, image: str, image_size: tuple, T: int, columns: int, color: s
     ]
     for i in range(TILE_COUNT):
         kind = _kind(i)
-        walk = "false" if kind == "cliff" else "true"
-        lines += [f' <tile id="{i}">', '  <properties>',
-                  f'   <property name="kind" value="{kind}"/>',
-                  f'   <property name="walkable" type="bool" value="{walk}"/>',
-                  '  </properties>', ' </tile>']
+        blocking = kind == "cliff" or (kind == "decor" and DECOR_BLOCKING[i - DECOR_FIRST])
+        walk = "false" if blocking else "true"
+        props = [f'   <property name="kind" value="{kind}"/>',
+                 f'   <property name="walkable" type="bool" value="{walk}"/>']
+        if kind == "decor":
+            props.append(f'   <property name="name" value="{DECOR_NAMES[i - DECOR_FIRST]}"/>')
+        lines += [f' <tile id="{i}">', '  <properties>'] + props + ['  </properties>', ' </tile>']
     full = TOP_FIRST + BLOB_MASKS.index(255)
     lines += [' <wangsets>',
               f'  <wangset name="plateau top" type="mixed" tile="{full}">',

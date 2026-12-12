@@ -23,7 +23,7 @@ from PIL import Image
 from .layouts import BLOB_MASKS, NEIGHBOURS
 from .materials import make_tileable
 from .plateau import Plateau, _cliffs
-from .tiles34 import END_KINDS, ROW_KINDS, TILE_COUNT
+from .tiles34 import BASE_COUNT, END_KINDS, ROW_KINDS
 
 KIT_ROWS = KIT_COLS = 10
 KIT_CLIFF_ROWS = 2
@@ -153,8 +153,9 @@ def atlas_from_kit(kit_img: np.ndarray, T: int = 64, columns: int = 8) -> np.nda
 
     for rk in ROW_KINDS:
         tiles.append(rgba(*stair_piece(rk)))
-    assert len(tiles) == TILE_COUNT
+    assert len(tiles) == BASE_COUNT
     tiles = _harmonize(tiles, img, alpha_all, P, T)
+    tiles = _even_fill(tiles, img, P, T)
 
     rows = -(-len(tiles) // columns)
     sheet = np.zeros((rows * T, columns * T, 4), np.uint8)
@@ -162,6 +163,45 @@ def atlas_from_kit(kit_img: np.ndarray, T: int = 64, columns: int = 8) -> np.nda
         r, c = divmod(i, columns)
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = t
     return sheet
+
+
+def _even_fill(tiles, img, P, T):
+    """Give every plateau top the same flat grass.
+
+    An image model paints the inside of the plateau unevenly (lighter in one place, darker in
+    another), and tiles built from quarters of different kit cells would show that as patches.
+    The flat inside, found by colour, is replaced with one seamless patch from the kit's most
+    interior cell; the change fades out towards the painted border."""
+    rows, cols = P.shape
+    best, best_score = None, -1
+    for r in range(1, rows - 1):
+        for c in range(1, cols - 1):
+            if P[r, c]:
+                # distance to the nearest cell outside the plateau
+                score = min(abs(r - rr) + abs(c - cc) for rr in range(rows) for cc in range(cols) if not P[rr, cc])
+                if score > best_score:
+                    best, best_score = (r, c), score
+    r, c = best
+    patch = img[r * T:(r + 1) * T, c * T:(c + 1) * T]
+    fill = make_tileable(patch)
+    fill_col = np.median(patch.reshape(-1, 3), axis=0)
+    band = max(3, T // 10)
+    out = list(tiles)
+    for i in range(1, 1 + len(BLOB_MASKS)):
+        t = tiles[i].astype(float)
+        d = np.sqrt(((t[..., :3] - fill_col) ** 2).sum(axis=2))
+        flat = (d < 38) & (t[..., 3] > 250)
+        # soften: count flat pixels around each pixel, so edges fade over `band` pixels
+        k = np.pad(flat.astype(float), band, mode="edge")
+        acc = np.zeros_like(flat, dtype=float)
+        for dy in range(-band, band + 1, max(1, band // 3)):
+            for dx in range(-band, band + 1, max(1, band // 3)):
+                acc += k[band + dy:band + dy + T, band + dx:band + dx + T]
+        n = len(range(-band, band + 1, max(1, band // 3))) ** 2
+        wgt = np.clip((acc / n - 0.5) * 2, 0, 1) * flat
+        t[..., :3] = t[..., :3] * (1 - wgt[..., None]) + fill * wgt[..., None]
+        out[i] = np.clip(t, 0, 255).astype(np.uint8)
+    return out
 
 
 def _harmonize(tiles, img, alpha, P, T, w=None):
