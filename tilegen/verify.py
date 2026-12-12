@@ -3,7 +3,8 @@
   shadows    the shadow tiles rebuild the computed shadow picture (no breaks at tile borders),
              and no shadow lies on a cliff face or outside the surface it belongs to
   seams      a jump in colour across a tile border that is much stronger than the change just
-             inside the tiles marks a visible seam; each is listed and drawn on verify.png
+             inside the tiles, between two sides of the same material, marks a visible seam;
+             each is listed and drawn on verify.png
   walkable   every walkable cell is reachable, counting decoration obstacles
   tiles      every tile id used exists in the tileset
 
@@ -30,11 +31,15 @@ def seam_report(img: np.ndarray, T: int, ratio: float = 3.0, min_jump: float = 2
     h = T // 2
     found = []
 
-    def check(across, inside_a, inside_b, where):
+    def check(across, inside_a, inside_b, where, side_a, side_b):
         jump = across.mean()
         ref = max(inside_a.mean(), inside_b.mean(), 1.0)
         if jump > min_jump and jump > ratio * ref:
-            found.append({**where, "jump": round(float(jump), 1), "inside": round(float(ref), 1)})
+            # a boundary between two different materials (grass and rock, a cliff foot on the
+            # ground) is drawn there on purpose; a seam joins the same material with broken detail
+            material = np.abs(side_a.reshape(-1, 3).mean(0) - side_b.reshape(-1, 3).mean(0)).sum()
+            if material < 70:
+                found.append({**where, "jump": round(float(jump), 1), "inside": round(float(ref), 1)})
 
     for r in range(rows):
         for c in range(1, cols):
@@ -44,7 +49,8 @@ def seam_report(img: np.ndarray, T: int, ratio: float = 3.0, min_jump: float = 2
                 check(np.abs(a[ys, x] - a[ys, x - 1]).sum(-1),
                       np.abs(a[ys, x - 1] - a[ys, x - 2]).sum(-1),
                       np.abs(a[ys, x + 1] - a[ys, x]).sum(-1),
-                      {"border": "vertical", "row": r, "col": c, "half": half})
+                      {"border": "vertical", "row": r, "col": c, "half": half},
+                      a[ys, x - 10:x], a[ys, x:x + 10])
     for r in range(1, rows):
         for c in range(cols):
             y = r * T
@@ -53,7 +59,8 @@ def seam_report(img: np.ndarray, T: int, ratio: float = 3.0, min_jump: float = 2
                 check(np.abs(a[y, xs] - a[y - 1, xs]).sum(-1),
                       np.abs(a[y - 1, xs] - a[y - 2, xs]).sum(-1),
                       np.abs(a[y + 1, xs] - a[y, xs]).sum(-1),
-                      {"border": "horizontal", "row": r, "col": c, "half": half})
+                      {"border": "horizontal", "row": r, "col": c, "half": half},
+                      a[y - 10:y, xs], a[y:y + 10, xs])
     return found
 
 

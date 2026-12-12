@@ -6,33 +6,9 @@
   },
   "seams": {
     "ok": false,
-    "count": 74,
+    "count": 27,
     "skipped_as_drawn_in_kit": 0,
     "worst": [
-      {
-        "border": "horizontal",
-        "row": 14,
-        "col": 18,
-        "half": 1,
-        "jump": 110.4,
-        "inside": 3.5
-      },
-      {
-        "border": "horizontal",
-        "row": 17,
-        "col": 6,
-        "half": 1,
-        "jump": 110.4,
-        "inside": 3.5
-      },
-      {
-        "border": "horizontal",
-        "row": 17,
-        "col": 23,
-        "half": 1,
-        "jump": 110.4,
-        "inside": 3.5
-      },
       {
         "border": "horizontal",
         "row": 14,
@@ -83,27 +59,51 @@
       },
       {
         "border": "horizontal",
-        "row": 19,
-        "col": 7,
-        "half": 1,
-        "jump": 89.3,
-        "inside": 8.1
+        "row": 15,
+        "col": 18,
+        "half": 0,
+        "jump": 88.3,
+        "inside": 2.7
       },
       {
         "border": "horizontal",
-        "row": 19,
-        "col": 8,
-        "half": 1,
-        "jump": 89.3,
-        "inside": 8.1
+        "row": 18,
+        "col": 6,
+        "half": 0,
+        "jump": 88.3,
+        "inside": 2.7
       },
       {
         "border": "horizontal",
-        "row": 19,
-        "col": 13,
-        "half": 1,
-        "jump": 89.3,
-        "inside": 8.1
+        "row": 18,
+        "col": 23,
+        "half": 0,
+        "jump": 88.3,
+        "inside": 2.7
+      },
+      {
+        "border": "horizontal",
+        "row": 14,
+        "col": 16,
+        "half": 0,
+        "jump": 39.1,
+        "inside": 2.9
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 5,
+        "half": 0,
+        "jump": 36.7,
+        "inside": 3.0
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 12,
+        "half": 0,
+        "jump": 36.7,
+        "inside": 3.0
       }
     ]
   },
@@ -112,8 +112,8 @@
   },
   "tiles": {
     "ok": true,
-    "max_id": 119,
-    "tiles_in_atlas": 120
+    "max_id": 124,
+    "tiles_in_atlas": 128
   },
   "ok": false
 }

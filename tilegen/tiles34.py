@@ -203,6 +203,9 @@ class Painter34:
             img[g2] = edge[g2]
             rim = np.broadcast_to((y >= top_line) & (y < top_line + 2), (T, T)) & alpha
             img[rim] = st.outline
+            # ragged lower edge: the grass ends in tufts over the ground, not on a straight line
+            ragged = T - 1 - 0.12 * T * (0.5 + 0.5 * np.abs(np.sin(np.pi * (n + 1) * x / T)))
+            alpha &= np.broadcast_to(y < ragged, (T, T))
         a = np.where(alpha, 255, 0)
         return np.dstack([np.clip(img, 0, 255), a]).astype(np.uint8)
 
@@ -224,6 +227,9 @@ class Painter34:
         base[:, x0:x0 + 2, :3] = st.outline
         base[:, x0 + w - 2:x0 + w, :3] = st.outline
         base[:, x0:x0 + w, 3] = 255
+        if row_kind in ("bottom", "single"):  # the lowest step fades onto the ground below
+            fade = np.clip((T - 1 - np.arange(T)) / (0.1 * T), 0, 1)[:, None]
+            base[:, x0:x0 + w, 3] = 255 * fade
         return np.clip(base, 0, 255).astype(np.uint8)
 
     def ground_tile(self) -> np.ndarray:

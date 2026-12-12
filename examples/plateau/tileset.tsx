@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" name="highland-procedural" tilewidth="64" tileheight="64" tilecount="120" columns="8">
- <image source="tileset.png" width="512" height="960"/>
+<tileset version="1.10" name="highland-procedural" tilewidth="64" tileheight="64" tilecount="125" columns="8">
+ <image source="tileset.png" width="512" height="1024"/>
  <tile id="0">
   <properties>
    <property name="kind" value="ground"/>
@@ -724,6 +724,36 @@
   </properties>
  </tile>
  <tile id="119">
+  <properties>
+   <property name="kind" value="shadow"/>
+   <property name="walkable" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="120">
+  <properties>
+   <property name="kind" value="shadow"/>
+   <property name="walkable" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="121">
+  <properties>
+   <property name="kind" value="shadow"/>
+   <property name="walkable" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="122">
+  <properties>
+   <property name="kind" value="shadow"/>
+   <property name="walkable" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="123">
+  <properties>
+   <property name="kind" value="shadow"/>
+   <property name="walkable" type="bool" value="true"/>
+  </properties>
+ </tile>
+ <tile id="124">
   <properties>
    <property name="kind" value="shadow"/>
    <property name="walkable" type="bool" value="true"/>

@@ -118,3 +118,19 @@ def test_verify_report(tmp_path):
     r = json.loads((tmp_path / "verify.json").read_text())
     assert r["shadows"]["ok"] and r["walkable"]["ok"] and r["tiles"]["ok"]
     assert (tmp_path / "verify.png").exists()
+
+
+def test_seam_detector_finds_real_seams_only():
+    from tilegen.shadows import soften
+    from tilegen.verify import seam_report
+    T = 64
+    rng = np.random.default_rng(3)
+    for name, r in (("rock-like", 4), ("leaf-like", 2)):
+        raw = np.stack([soften(rng.random((T, T)), r) for _ in range(3)], -1)
+        raw = (raw - raw.min()) / (raw.max() - raw.min()) * 160 + 50
+        t = make_tileable(raw)
+        broken = np.roll(t, (T // 3, T // 2), axis=(0, 1))
+        seam = np.concatenate([np.concatenate([t, broken], 1)] * 2, 0)
+        clean = np.concatenate([np.concatenate([t, t], 1)] * 2, 0)
+        assert len(seam_report(seam, T)) > 0, f"a broken {name} joint is found"
+        assert len(seam_report(clean, T)) == 0, f"a seamless {name} repeat is not flagged"
