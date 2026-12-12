@@ -1,0 +1,15 @@
+{
+  "name": "highland-procedural",
+  "tile": 64,
+  "seed": 3,
+  "materials": {
+    "top_fill": {"color": "#72e033", "noise": 0.05},
+    "top_edge": {"color": "#3fae2a", "noise": 0.2, "grain": 16},
+    "cliff": {"color": "#d99a45", "noise": 0.22, "grain": 6},
+    "stairs": {"color": "#62c936", "noise": 0.1},
+    "ground": {"color": "#4f9a3a", "noise": 0.08}
+  },
+  "colors": {"outline": "#1f5a1a", "cliff_outline": "#6b3d12"},
+  "shape": {"margin": 0.04, "corner_radius": 0.14, "scallop": 0.05, "scallop_count": 4, "edge_width": 0.22},
+  "map": {"rows": 20, "cols": 30, "levels": 2, "cliff_rows": 1, "scale": 9, "min_area": 8, "extra_stairs": 0.1}
+}

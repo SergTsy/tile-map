@@ -20,6 +20,8 @@ class Style:
     margin: float = 0.25                   # empty band at an open side, as a share of the tile
     corner_radius: float = 0.2             # rounding of outer corners, share of the tile
     wobble: float = 0.06                   # how much open edges wave, share of the tile
+    scallop: float = 0.0                   # depth of round bumps along open edges (leaves), share
+    scallop_count: int = 4                 # bumps per tile side
     terrain: tuple = (92, 168, 70)         # base colour of the terrain
     background: tuple = (70, 56, 44)       # base colour under the terrain
     outline: tuple | None = None           # edge colour; None means a darker terrain colour
@@ -41,8 +43,10 @@ def _wave(t: np.ndarray, style: Style, phases: np.ndarray) -> np.ndarray:
     """
     T = style.tile
     m = style.margin * T
+    if style.scallop > 0:  # round bumps: deepest between bumps, same depth at every tile corner
+        m = m + style.scallop * T * (1 - np.abs(np.sin(np.pi * style.scallop_count * t)))
     if style.wobble <= 0:
-        return np.full_like(t, m, dtype=float)
+        return np.full_like(t, m, dtype=float) if np.ndim(m) == 0 else m.astype(float)
     w = np.zeros_like(t, dtype=float)
     for k, a in zip((1, 2, 3), phases):
         w += a * np.cos(2 * np.pi * k * t)
@@ -61,7 +65,7 @@ def _quadrant(a: int, b: int, c: int, style: Style, phases) -> np.ndarray:
     y, x = np.mgrid[0:h, 0:h] + 0.5
     my = _wave(y / T, style, phases)  # depth of a vertical open edge at height y
     mx = _wave(x / T, style, phases)
-    m0 = style.margin * T
+    m0 = float(_wave(np.zeros(1), style, phases)[0])  # edge depth at the tile corners
 
     if a and b and c:
         return np.ones((h, h), bool)
@@ -101,12 +105,18 @@ class Renderer:
         h = T / 2
         reach = max(style.outline_width + style.rim_width, style.shadow) + 1
         m0 = style.margin * T
-        room = h - reach - m0
+        sc = min(style.scallop * T, max(0.0, h - reach - m0))
+        room = h - reach - m0 - sc
         if room < 0:
             raise ValueError(f"margin too large for tile {T}: reduce margin, outline or rim")
         r = min(style.corner_radius * T, room)
         wob = min(style.wobble * T, room / 2, max(0.0, (m0 - 1) / 2))
-        return replace(style, corner_radius=r / T, wobble=wob / T)
+        return replace(style, corner_radius=r / T, wobble=wob / T, scallop=sc / T)
+
+    @property
+    def edge0(self) -> float:
+        """Depth of an open edge at a tile corner, in pixels (where neighbouring shapes meet)."""
+        return float(_wave(np.zeros(1), self.s, self.phases)[0])
 
     def _q(self, a, b, c):
         key = (bool(a), bool(b), bool(c))
