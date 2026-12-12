@@ -1,0 +1,8 @@
+{
+  "tile": 32,
+  "background": "#2e2a33",
+  "texture": 0.1,
+  "layers": [
+    {"name": "floor", "terrain": "#7a6a58", "outline": "#1c1a20", "rim_shade": -0.15, "shadow": 0}
+  ]
+}

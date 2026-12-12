@@ -1,0 +1,12 @@
+{
+  "tile": 32,
+  "background": "#3a78b8",
+  "texture": 0.07,
+  "thresholds": [0.40, 0.47, 0.60, 0.76],
+  "layers": [
+    {"name": "sand", "terrain": "#e3c98a", "outline": "#f4ead0", "rim_shade": 0.1, "shadow": 0},
+    {"name": "grass", "terrain": "#5ca846", "rim_shade": 0.15},
+    {"name": "forest", "terrain": "#2f7a3a", "rim_shade": 0.12, "texture": 0.12},
+    {"name": "rock", "terrain": "#8a8f96", "rim_shade": 0.2, "corner_radius": 0.05, "wobble": 0.0}
+  ]
+}

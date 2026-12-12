@@ -141,9 +141,12 @@ class Renderer:
         T = self.s.tile
         return np.kron(np.asarray(grid, bool), np.ones((T, T), bool))
 
-    def paint(self, mask: np.ndarray, cells: np.ndarray | None = None, origin=(0, 0)) -> np.ndarray:
+    def paint(self, mask: np.ndarray, cells: np.ndarray | None = None, origin=(0, 0),
+              rgba: bool = False) -> np.ndarray:
         """Colour a mask. `origin` is the pixel position of mask[0, 0] in world space,
-        so textures keep repeating with the tile period wherever the region was cut from."""
+        so textures keep repeating with the tile period wherever the region was cut from.
+        With rgba=True the background is transparent and the shadow is black at 30% opacity,
+        so layers can be stacked on top of each other."""
         s = self.s
         T = s.tile
         H, W = mask.shape
@@ -158,12 +161,13 @@ class Renderer:
 
         img = np.empty((H, W, 3))
         img[:] = shade(s.background, (tb - 0.5) * 2 * s.texture)
+        shadow = np.zeros_like(mask)
         if s.shadow > 0:
-            shadow = np.zeros_like(mask)
             shadow[s.shadow:, :] = mask[:-s.shadow, :]
             if cells is not None:
                 shadow &= cells  # keep shadows inside terrain cells, so empty cells stay plain
-            img[shadow & ~mask] *= 0.7
+            shadow &= ~mask
+            img[shadow] *= 0.7
         img[mask] = shade(s.terrain, (tt - 0.5) * 2 * s.texture)[mask]
 
         inner = _erode(mask, s.outline_width)
@@ -174,18 +178,37 @@ class Renderer:
             edge = mask & ~inner
             outline = s.outline if s.outline is not None else tuple(v * 0.55 for v in s.terrain)
             img[edge] = outline
-        return np.clip(img, 0, 255).astype(np.uint8)
+        img = np.clip(img, 0, 255).astype(np.uint8)
+        if not rgba:
+            return img
+        alpha = np.where(mask, 255, np.where(shadow, SHADOW_ALPHA, 0)).astype(np.uint8)
+        img[~mask] = 0
+        return np.dstack([img, alpha])
 
-    def region(self, grid: np.ndarray, y0: int, x0: int, size: int) -> np.ndarray:
+    def region(self, grid: np.ndarray, y0: int, x0: int, size: int, rgba: bool = False) -> np.ndarray:
         """Paint the whole grid with padding, then cut a size x size square at pixel (y0, x0)."""
         pad = max(self.s.outline_width + self.s.rim_width, self.s.shadow) + 1
-        img = self.render_map(grid)
+        img = self.render_map(grid, rgba)
         assert pad <= y0 and pad <= x0, "region needs room for edge effects"
         return img[y0:y0 + size, x0:x0 + size]
 
-    def render_map(self, grid: np.ndarray) -> np.ndarray:
+    def render_map(self, grid: np.ndarray, rgba: bool = False) -> np.ndarray:
         """Paint a whole map directly (used to check that assembled tiles are seamless)."""
-        return self.paint(self.mask(grid), self.cells(grid))
+        return self.paint(self.mask(grid), self.cells(grid), rgba=rgba)
+
+    def background(self, rows: int, cols: int) -> np.ndarray:
+        """Opaque background texture only, for the bottom of a layered map."""
+        return self.paint(np.zeros((rows * self.s.tile, cols * self.s.tile), bool))
+
+
+SHADOW_ALPHA = 77  # black at about 30%, the same darkening as the opaque shadow
+
+
+def composite(bottom: np.ndarray, top: np.ndarray) -> np.ndarray:
+    """Lay an RGBA image over an RGB one (integer maths, so results are exact and repeatable)."""
+    a = top[..., 3:4].astype(np.uint32)
+    out = (top[..., :3].astype(np.uint32) * a + bottom.astype(np.uint32) * (255 - a) + 127) // 255
+    return out.astype(np.uint8)
 
 
 def _erode(mask: np.ndarray, r: int) -> np.ndarray:

@@ -43,15 +43,17 @@ def _sheet(tiles: list, columns: int, tile: int) -> np.ndarray:
     rows = -(-len(tiles) // columns)
     sheet = np.zeros((rows * tile, columns * tile, 4), np.uint8)
     for i, t in enumerate(tiles):
-        if t is None:
-            continue
         r, c = divmod(i, columns)
-        sheet[r * tile:(r + 1) * tile, c * tile:(c + 1) * tile, :3] = t
-        sheet[r * tile:(r + 1) * tile, c * tile:(c + 1) * tile, 3] = 255
+        cell = sheet[r * tile:(r + 1) * tile, c * tile:(c + 1) * tile]
+        if t.shape[2] == 4:
+            cell[:] = t
+        else:
+            cell[..., :3] = t
+            cell[..., 3] = 255
     return sheet
 
 
-def blob47(renderer: Renderer, columns: int = 8):
+def blob47(renderer: Renderer, columns: int = 8, rgba: bool = False):
     """Return (sheet RGBA array, mapping). mapping['tiles'][str(mask)] = [col, row];
     mapping['empty'] is the plain background tile."""
     T = renderer.s.tile
@@ -63,16 +65,16 @@ def blob47(renderer: Renderer, columns: int = 8):
             if m & bit:
                 g[2 + dr, 2 + dc] = 1
         index[str(m)] = divmod(len(tiles), columns)[::-1]
-        tiles.append(renderer.region(g, 2 * T, 2 * T, T))
+        tiles.append(renderer.region(g, 2 * T, 2 * T, T, rgba))
     empty = divmod(len(tiles), columns)[::-1]
-    tiles.append(renderer.region(np.zeros((5, 5), np.uint8), 2 * T, 2 * T, T))
+    tiles.append(renderer.region(np.zeros((5, 5), np.uint8), 2 * T, 2 * T, T, rgba))
     mapping = {"layout": "blob47", "tile_size": T, "columns": columns,
                "bits": {"N": N, "NE": NE, "E": E, "SE": SE, "S": S, "SW": SW, "W": W, "NW": NW},
                "tiles": {k: list(v) for k, v in index.items()}, "empty": list(empty)}
     return _sheet(tiles, columns, T), mapping
 
 
-def wang16(renderer: Renderer, columns: int = 4):
+def wang16(renderer: Renderer, columns: int = 4, rgba: bool = False):
     """Return (sheet RGBA array, mapping). mapping['tiles'][str(corners)] = [col, row]."""
     T = renderer.s.tile
     h = T // 2
@@ -81,7 +83,7 @@ def wang16(renderer: Renderer, columns: int = 4):
         g = np.zeros((4, 4), np.uint8)
         g[1, 1], g[1, 2], g[2, 1], g[2, 2] = m & 1, (m >> 1) & 1, (m >> 2) & 1, (m >> 3) & 1
         index[str(m)] = divmod(m, columns)[::-1]
-        tiles.append(renderer.region(g, T + h, T + h, T))
+        tiles.append(renderer.region(g, T + h, T + h, T, rgba))
     mapping = {"layout": "wang16", "tile_size": T, "columns": columns,
                "bits": {"top_left": 1, "top_right": 2, "bottom_left": 4, "bottom_right": 8},
                "offset": "each tile sits on a grid vertex: shifted half a tile from the cells",
