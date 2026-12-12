@@ -6,6 +6,7 @@ below; the other edges show only the plateau's border. Stairs replace one column
 
 Guarantees, enforced here and checked by tests:
   * every cliff has full height and stands on the level just below it;
+  * no cliff stands right beside the top of its own level (south edges have no steps);
   * no plateau is thinner than 2 cells or smaller than `min_area`;
   * the map border is ground;
   * every walkable cell can reach every other walkable cell (moving between levels only by
@@ -79,6 +80,15 @@ def _enforce(H: np.ndarray, levels: int, c: int, min_area: int) -> np.ndarray:
                         y = g
                     else:
                         y += 1
+            # a cliff must not stand right beside the top of its own level (a step in the south
+            # edge): there is no tile for that joint. Extend the plateau down to straighten it.
+            south = P & ~np.vstack([P[1:], np.zeros((1, cols), bool)])
+            for y, x in zip(*np.nonzero(south)):
+                for i in range(1, c + 1):
+                    yy = y + i
+                    if yy < rows and ((x > 0 and P[yy, x - 1]) or (x < cols - 1 and P[yy, x + 1])):
+                        P[y + 1:yy + 1, x] = True
+                        break
             # every south edge needs c cells of the level below, plus a foot cell, under it
             lower = H >= (k - 1)
             south = P & ~np.vstack([P[1:], np.zeros((1, cols), bool)])

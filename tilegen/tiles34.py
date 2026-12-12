@@ -5,8 +5,8 @@ Atlas layout (tile ids):
   1..47      plateau top, blob47 (one per neighbour mask, see layouts.BLOB_MASKS)
   48..63     cliff: row kind (top, mid, bottom, single) x end kind (left, mid, right, single)
   64..67     stairs: row kind (top, mid, bottom, single)
-  68..71     shadows (top, left, both, corner), semi-transparent
-  72..79     decoration (see decor.DECOR_NAMES); 72..75 walk-over, 76..79 obstacles
+  68..75     decoration (see decor.DECOR_NAMES); 68..71 walk-over, 72..75 obstacles
+  76..       shadows, cut from the map's own shadow picture (see shadows.py), per map
 
 Top tiles are cut from a canvas that also holds the neighbouring cells, like the flat tilesets,
 so borders and outlines join exactly. Textures repeat with the tile period, so the cliff face
@@ -30,9 +30,9 @@ TOP_FIRST = 1
 CLIFF_FIRST = TOP_FIRST + len(BLOB_MASKS)          # 48
 STAIR_FIRST = CLIFF_FIRST + 16                     # 64
 BASE_COUNT = STAIR_FIRST + 4                       # 68: tiles painted from the style or kit
-SHADOW_FIRST = BASE_COUNT                          # 68
-DECOR_FIRST = SHADOW_FIRST + 4                     # 72
-TILE_COUNT = DECOR_FIRST + 8                       # 80
+DECOR_FIRST = BASE_COUNT                           # 68
+SHADOW_FIRST = DECOR_FIRST + 8                     # 76
+TILE_COUNT = SHADOW_FIRST                          # fixed tiles; shadow tiles are added per map
 
 
 def cliff_id(row_kind: str, end_kind: str) -> int:
@@ -252,21 +252,18 @@ class Painter34:
 
 def tile_layers(p, decor: np.ndarray | None = None) -> list:
     """[(layer name, 2D array of tile ids, -1 = empty)] in drawing order:
-    ground, shadows_0, decor_0, then per level k: cliffs_k, top_k, shadows_k, decor_k."""
-    from .decor import shadow_grid
+    ground, decor_0, then per level k: cliffs_k, top_k, decor_k.
+    Shadow layers are added afterwards by shadows.add_shadows (after each decor_k)."""
     rows, cols = p.height.shape
     c = p.cliff_rows
-    shade = shadow_grid(p)
 
-    def level_extras(k):
+    def decor_layer(k):
+        if decor is None:
+            return []
         on_level = (p.height == k) & (p.cliff == 0)
-        sh = np.where(on_level & (shade >= 0), SHADOW_FIRST + shade, -1).astype(np.int32)
-        out = [(f"shadows_{k}", sh)]
-        if decor is not None:
-            out.append((f"decor_{k}", np.where(on_level & (decor >= 0), DECOR_FIRST + decor, -1).astype(np.int32)))
-        return out
+        return [(f"decor_{k}", np.where(on_level & (decor >= 0), DECOR_FIRST + decor, -1).astype(np.int32))]
 
-    layers = [("ground", np.full((rows, cols), GROUND_ID, np.int32))] + level_extras(0)
+    layers = [("ground", np.full((rows, cols), GROUND_ID, np.int32))] + decor_layer(0)
     top_index = {m: TOP_FIRST + i for i, m in enumerate(BLOB_MASKS)}
     for k in range(1, p.levels + 1):
         cl = np.full((rows, cols), -1, np.int32)
@@ -284,20 +281,18 @@ def tile_layers(p, decor: np.ndarray | None = None) -> list:
         P = (p.height >= k).astype(np.uint8)
         for y, x in zip(*np.nonzero(P)):
             top[y, x] = top_index[neighbour_mask(P, y, x)]
-        layers += [(f"cliffs_{k}", cl), (f"top_{k}", top)] + level_extras(k)
+        layers += [(f"cliffs_{k}", cl), (f"top_{k}", top)] + decor_layer(k)
     return layers
 
 
 def full_atlas(base: np.ndarray, T: int, decor_tiles: list, columns: int = 8) -> np.ndarray:
-    """Append shadow and decoration tiles to a 68-tile atlas (from the painter or a kit)."""
-    from .decor import shadow_tiles
-    extra = shadow_tiles(T) + list(decor_tiles)
-    assert len(extra) == TILE_COUNT - BASE_COUNT
+    """Append the decoration tiles to a 68-tile atlas (from the painter or a kit)."""
+    assert len(decor_tiles) == SHADOW_FIRST - DECOR_FIRST
     rows = -(-TILE_COUNT // columns)
     sheet = np.zeros((rows * T, columns * T, 4), np.uint8)
-    sheet[:base.shape[0], :base.shape[1]] = base
-    for j, t in enumerate(extra):
-        r, c = divmod(BASE_COUNT + j, columns)
+    sheet[:base.shape[0], :base.shape[1]] = base[:rows * T]
+    for j, t in enumerate(decor_tiles):
+        r, c = divmod(DECOR_FIRST + j, columns)
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = t
     return sheet
 

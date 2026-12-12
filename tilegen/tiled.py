@@ -26,11 +26,11 @@ def _kind(i: int) -> str:
         return "top"
     if i < STAIR_FIRST:
         return "cliff"
-    if i < SHADOW_FIRST:
-        return "stairs"
     if i < DECOR_FIRST:
-        return "shadow"
-    return "decor"
+        return "stairs"
+    if i < SHADOW_FIRST:
+        return "decor"
+    return "shadow"
 
 
 def _wangid(mask: int) -> str:
@@ -39,15 +39,16 @@ def _wangid(mask: int) -> str:
     return ",".join("1" if mask & b else "0" for b in bits)
 
 
-def tsx(name: str, image: str, image_size: tuple, T: int, columns: int, color: str = "#5ca846") -> str:
+def tsx(name: str, image: str, image_size: tuple, T: int, columns: int, color: str = "#5ca846",
+        tilecount: int = TILE_COUNT) -> str:
     w, h = image_size
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         f'<tileset version="{TILED_VERSION}" name="{escape(name)}" tilewidth="{T}" tileheight="{T}" '
-        f'tilecount="{TILE_COUNT}" columns="{columns}">',
+        f'tilecount="{tilecount}" columns="{columns}">',
         f' <image source="{escape(image)}" width="{w}" height="{h}"/>',
     ]
-    for i in range(TILE_COUNT):
+    for i in range(tilecount):
         kind = _kind(i)
         blocking = kind == "cliff" or (kind == "decor" and DECOR_BLOCKING[i - DECOR_FIRST])
         walk = "false" if blocking else "true"

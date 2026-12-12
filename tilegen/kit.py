@@ -52,14 +52,16 @@ _Q_NEIGH = {0: ((-1, 0), (0, -1), (-1, -1)), 1: ((-1, 0), (0, 1), (-1, 1)),
             2: ((1, 0), (0, -1), (1, -1)), 3: ((1, 0), (0, 1), (1, 1))}
 
 
-def _qtype(P, r, c, q):
+def _qtype(P, r, c, q, raw=False):
+    """Shape of a quarter. raw=True keeps the diagonal even where it does not change the shape,
+    so a quarter can be taken from a kit cell that sits in the same surroundings."""
     rows, cols = P.shape
     bits = []
     for dr, dc in _Q_NEIGH[q]:
         rr, cc = r + dr, c + dc
         bits.append(bool(0 <= rr < rows and 0 <= cc < cols and P[rr, cc]))
     a, b, d = bits
-    return (a, b, d if (a and b) else False)
+    return (a, b, d if (a and b) or raw else False)
 
 
 def _ground_key(img: np.ndarray, ground: np.ndarray, soft: float = 40.0) -> np.ndarray:
@@ -87,14 +89,21 @@ def atlas_from_kit(kit_img: np.ndarray, T: int = 64, columns: int = 8) -> np.nda
     def cell(r, c):
         return img[r * T:(r + 1) * T, c * T:(c + 1) * T], alpha_all[r * T:(r + 1) * T, c * T:(c + 1) * T]
 
-    # pick one kit cell per (quarter, shape): the first in reading order
+    # pick one kit cell per quarter shape. A straight-edge quarter is the same tile next to an
+    # inner corner and on a straight run (blob47 cannot tell them apart), so take it from the
+    # kit cell that touches an inner corner (its diagonal is filled): the joint with the corner
+    # is then the painting's own, and straight runs are joined by the seam blending below.
     source = {}
     for r in range(KIT_ROWS):
         for c in range(KIT_COLS):
             if not P[r, c]:
                 continue
             for q in range(4):
-                source.setdefault((q, _qtype(P, r, c, q)), (r, c))
+                key = (q, _qtype(P, r, c, q))
+                raw = _qtype(P, r, c, q, raw=True)
+                if key not in source or (raw[2] and not source[key][1]):
+                    source[key] = ((r, c), raw[2])
+    source = {k: v[0] for k, v in source.items()}
 
     def rgba(rgb, a):
         return np.dstack([np.clip(rgb, 0, 255), np.clip(a * 255, 0, 255)]).astype(np.uint8)
@@ -102,19 +111,23 @@ def atlas_from_kit(kit_img: np.ndarray, T: int = 64, columns: int = 8) -> np.nda
     tiles = [rgba(ground_tile, np.ones((T, T)))]
     slices = {0: (slice(0, h), slice(0, h)), 1: (slice(0, h), slice(h, T)),
               2: (slice(h, T), slice(0, h)), 3: (slice(h, T), slice(h, T))}
-    for m in BLOB_MASKS:
+    quarter_sources = {}  # tile id -> kit cell of each quarter (for verify: real joints)
+    for ti, m in enumerate(BLOB_MASKS):
         g = np.zeros((3, 3), bool)
         g[1, 1] = True
         for bit, dr, dc in NEIGHBOURS:
             if m & bit:
                 g[1 + dr, 1 + dc] = True
+        quarter_sources[1 + ti] = {}
         rgb = np.zeros((T, T, 3))
         a = np.zeros((T, T))
         for q in range(4):
             key = (q, _qtype(g, 1, 1, q))
             if key not in source:
                 raise ValueError(f"kit has no quarter of shape {key}")
-            src, sa = cell(*source[key])
+            pick = source[key]
+            quarter_sources[1 + ti][q] = pick
+            src, sa = cell(*pick)
             ys, xs = slices[q]
             rgb[ys, xs] = src[ys, xs]
             a[ys, xs] = sa[ys, xs]
@@ -162,6 +175,7 @@ def atlas_from_kit(kit_img: np.ndarray, T: int = 64, columns: int = 8) -> np.nda
     for i, t in enumerate(tiles):
         r, c = divmod(i, columns)
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = t
+    atlas_from_kit.quarter_sources = quarter_sources
     return sheet
 
 

@@ -139,20 +139,39 @@ Options: `--rows`, `--cols`, `--levels` (plateau heights above ground), `--cliff
 height in cells per level), `--seed`. The command prints whether every walkable cell is
 reachable (it always should be).
 
-Read `out/<name>/preview.png` and check: plateau borders look like the reference; cliff faces
-continue straight from under the lip; stairs reach from a plateau down to the level below. Tune
-`shape` (`edge_width`, `scallop`, `corner_radius`, `lip_shadow`, `foot`, `stair_width`) and
-`colors`, then generate again. Run `python -m pytest -q` after code changes.
+## 4b. Check every result before handing it over (required)
+
+Each build prints a `checks:` line and writes `verify.json` and `verify.png`:
+
+- `shadows`: the shadow tiles rebuild the computed shadow picture exactly, none lies on a cliff face;
+- `seams`: colour jumps across tile borders that stand out from the inside of the tiles, drawn as
+  red lines on `verify.png` (joints the kit itself painted that way are skipped);
+- `walkable`: every walkable cell is reachable, counting bushes and rocks;
+- `tiles`: every tile id exists.
+
+Then look yourself; the numbers do not replace your eyes:
+
+1. Read `verify.png` (shadows tinted blue, seams in red) and `preview.png`.
+2. Zoom into anything flagged and into a few unflagged places: an inner corner, a cliff end, a
+   stair, the shadow beside a plateau and under a cliff. Crop with Python, e.g.
+   `Image.open("out/<name>/preview.png").crop((x0, y0, x1, y1)).resize(...)`, and Read the crop.
+3. Shadows must start at the foot of the plateau or cliff, follow its outline, fade smoothly, and
+   never darken a cliff face or the higher level. Seams must not show as straight cuts.
+4. Fix and generate again if anything is off; tell the user what you checked and anything left.
+
+Tune `shape` (`edge_width`, `scallop`, `corner_radius`, `lip_shadow`, `foot`, `stair_width`) and
+`colors` as needed. Run `python -m pytest -q` after code changes.
 
 ## 5. Hand over
 
 In `out/<name>/`:
 
-- `tileset.png` + `tileset.tsx`: 80 tiles (ground, 47 plateau tops, 16 cliffs, 4 stairs,
-  4 shadows, 8 decorations) with a "plateau top" terrain set, so plateaus can be painted by hand
-  in Tiled, and `walkable` and `kind` properties on every tile (obstacles are not walkable);
-- `map.tmx`: layers `ground`, `shadows_0`, `decor_0`, then per level `cliffs_k`, `top_k`,
-  `shadows_k`, `decor_k` (draw in this order);
+- `tileset.png` + `tileset.tsx`: 76 fixed tiles (ground, 47 plateau tops, 16 cliffs, 4 stairs,
+  8 decorations) plus this map's own shadow tiles, with a "plateau top" terrain set, so plateaus
+  can be painted by hand in Tiled, and `walkable` and `kind` properties on every tile;
+- `map.tmx`: layers `ground`, `decor_0`, `shadows_0`, then per level `cliffs_k`, `top_k`,
+  `decor_k`, `shadows_k` (draw in this order);
+- `verify.json`, `verify.png`: the checks;
 - `map.json`: heights, cliffs, stairs and walkable cells for game code;
 - `preview.png`.
 
@@ -168,4 +187,10 @@ Square grid, one tile per cell; cell `[row][col]` covers pixels `col*T..(col+1)*
 of each plateau shows a cliff `cliff_rows` cells tall standing on the level below; other edges
 show only the border. Guaranteed and tested: cliffs have full height and support, no plateau
 thinner than 2 cells or smaller than `min_area`, border is ground, all walkable cells connected
-(levels change only by stairs), same seed gives the same map, plateau tiles join pixel-exactly.
+(levels change only by stairs), same seed gives the same map, plateau tiles join pixel-exactly,
+no cliff stands beside the top of its own level (south edges are straight, no steps).
+
+Shadows are computed in pixels from the drawn silhouettes of everything higher (light from the
+top left), laid only on the lower visible surface, then cut into tiles and de-duplicated, so
+they are continuous across tiles. If the plateau shape is edited by hand in Tiled, the shadow
+layers no longer match: regenerate them by running the tool again.

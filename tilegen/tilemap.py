@@ -4,10 +4,11 @@
 
 Writes into the output folder:
   tileset.png, tileset.tsx   the tiles (with terrain set and walkable flags for Tiled)
-  map.tmx                    the map, layers: ground, shadows_0, decor_0, cliffs_1, top_1,
-                             shadows_1, decor_1, cliffs_2, ...
+  map.tmx                    the map, layers: ground, decor_0, shadows_0, cliffs_1, top_1,
+                             decor_1, shadows_1, cliffs_2, ...
   map.json                   heights, cliffs, stairs and walkable cells, for game code
   preview.png                the map drawn from the tiles
+  verify.json, verify.png    automatic checks: shadows, seams, walkability, tile ids
 """
 
 import argparse
@@ -20,7 +21,7 @@ from PIL import Image
 from . import plateau as pl
 from .materials import make_tileable  # noqa: F401  (re-exported for scripts)
 from .tiled import tmx, tsx
-from .tiles34 import Painter34, draw_layers, full_atlas, load_style, tile_layers
+from .tiles34 import TILE_COUNT, Painter34, draw_layers, full_atlas, load_style, tile_layers
 
 COLUMNS = 8
 
@@ -43,8 +44,10 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
         if not kit_path.is_absolute() and not kit_path.exists():
             kit_path = Path(style_path).parent / kit_path
         atlas = atlas_from_kit(np.asarray(Image.open(kit_path).convert("RGB")), st.tile, COLUMNS)
+        quarter_sources = atlas_from_kit.quarter_sources
     else:
         atlas = Painter34(st).atlas(COLUMNS)
+        quarter_sources = None
 
     from .decor import DECOR_BLOCKING, decor_from_sheet, place_decor, procedural_decor
     decor_sheet = decor_sheet or data.get("decor")
@@ -62,13 +65,17 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
     decor = place_decor(p, np.random.default_rng(seed + 7), density)
     blocking = np.isin(decor, [i for i, b in enumerate(DECOR_BLOCKING) if b])
     layers = tile_layers(p, decor)
+    from .shadows import add_shadows
+    atlas, layers, shadow_alpha = add_shadows(atlas, layers, st.tile, p.levels, COLUMNS)
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     Image.fromarray(atlas).save(out / "tileset.png")
     name = data.get("name", Path(style_path).stem)
+    n_tiles = max(int(ids.max()) for _, ids in layers) + 1
+    n_tiles = max(n_tiles, TILE_COUNT)
     (out / "tileset.tsx").write_text(tsx(name, "tileset.png", (atlas.shape[1], atlas.shape[0]),
-                                         st.tile, COLUMNS), encoding="utf-8")
+                                         st.tile, COLUMNS, tilecount=n_tiles), encoding="utf-8")
     (out / "map.tmx").write_text(tmx(layers, st.tile, "tileset.tsx",
                                      {"style": name, "seed": seed, "cliff_rows": p.cliff_rows}),
                                  encoding="utf-8")
@@ -76,7 +83,11 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
     info["decor"] = decor.tolist()
     info["walkable"] = (p.walkable & ~blocking).astype(int).tolist()
     (out / "map.json").write_text(json.dumps({"style": name, "seed": seed, **info}), encoding="utf-8")
-    Image.fromarray(draw_layers(atlas, layers, st.tile, COLUMNS)).save(out / "preview.png")
+    preview = draw_layers(atlas, layers, st.tile, COLUMNS)
+    Image.fromarray(preview).save(out / "preview.png")
+    from .verify import verify
+    build.report = verify(out, p, atlas, layers, st.tile, preview, shadow_alpha, blocking, COLUMNS,
+                          quarter_sources)
     return p, atlas, layers
 
 
@@ -106,8 +117,9 @@ def main(argv=None):
         return
     p, _, _ = build(a.style, a.out, a.seed, a.rows, a.cols, a.levels, a.cliff_rows, a.kit,
                     a.decor, a.decor_density)
-    print(f"saved to {a.out}: {p.height.shape[1]}x{p.height.shape[0]} cells, "
-          f"{int(p.stairs.sum())} stair cells, walkable area connected: {pl.is_walk_connected(p)}")
+    from .verify import summary
+    print(f"saved to {a.out}: {p.height.shape[1]}x{p.height.shape[0]} cells, {int(p.stairs.sum())} stair cells")
+    print("checks: " + summary(build.report) + "  (verify.json, verify.png)")
 
 
 if __name__ == "__main__":

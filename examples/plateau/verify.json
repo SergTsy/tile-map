@@ -1,0 +1,119 @@
+{
+  "shadows": {
+    "ok": true,
+    "max_rebuild_error": 0.0078,
+    "max_on_cliff_faces": 0.0
+  },
+  "seams": {
+    "ok": false,
+    "count": 74,
+    "skipped_as_drawn_in_kit": 0,
+    "worst": [
+      {
+        "border": "horizontal",
+        "row": 14,
+        "col": 18,
+        "half": 1,
+        "jump": 110.4,
+        "inside": 3.5
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 6,
+        "half": 1,
+        "jump": 110.4,
+        "inside": 3.5
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 23,
+        "half": 1,
+        "jump": 110.4,
+        "inside": 3.5
+      },
+      {
+        "border": "horizontal",
+        "row": 14,
+        "col": 18,
+        "half": 0,
+        "jump": 109.7,
+        "inside": 2.9
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 6,
+        "half": 0,
+        "jump": 109.7,
+        "inside": 2.9
+      },
+      {
+        "border": "horizontal",
+        "row": 17,
+        "col": 23,
+        "half": 0,
+        "jump": 109.7,
+        "inside": 2.9
+      },
+      {
+        "border": "horizontal",
+        "row": 15,
+        "col": 18,
+        "half": 1,
+        "jump": 90.4,
+        "inside": 3.4
+      },
+      {
+        "border": "horizontal",
+        "row": 18,
+        "col": 6,
+        "half": 1,
+        "jump": 90.4,
+        "inside": 3.4
+      },
+      {
+        "border": "horizontal",
+        "row": 18,
+        "col": 23,
+        "half": 1,
+        "jump": 90.4,
+        "inside": 3.4
+      },
+      {
+        "border": "horizontal",
+        "row": 19,
+        "col": 7,
+        "half": 1,
+        "jump": 89.3,
+        "inside": 8.1
+      },
+      {
+        "border": "horizontal",
+        "row": 19,
+        "col": 8,
+        "half": 1,
+        "jump": 89.3,
+        "inside": 8.1
+      },
+      {
+        "border": "horizontal",
+        "row": 19,
+        "col": 13,
+        "half": 1,
+        "jump": 89.3,
+        "inside": 8.1
+      }
+    ]
+  },
+  "walkable": {
+    "ok": true
+  },
+  "tiles": {
+    "ok": true,
+    "max_id": 119,
+    "tiles_in_atlas": 120
+  },
+  "ok": false
+}

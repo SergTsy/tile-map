@@ -30,6 +30,10 @@ def test_plateau_guarantees(seed, c):
         for i in range(c):
             assert cl[y + i, x] == k and cr[y + i, x] == i, "cliff has full height"
             assert H[y + i, x] == k - 1, "cliff stands on the level below"
+    for y, x in zip(*np.nonzero(cl > 0)):  # no cliff right beside the top of its own level
+        k = cl[y, x]
+        for xx in (x - 1, x + 1):
+            assert not (H[y, xx] >= k), "cliff beside its own plateau top"
     for k in (1, 2):  # no plateau part thinner than 2 cells
         P = H >= k
         full = P[:-1, :-1] & P[1:, :-1] & P[:-1, 1:] & P[1:, 1:]
@@ -73,7 +77,7 @@ def test_make_tileable_wraps():
 def test_tiled_files(tmp_path):
     p, atlas, layers = build(STYLE, tmp_path, seed=3, rows=16, cols=22)
     tsx = ET.parse(tmp_path / "tileset.tsx").getroot()
-    assert int(tsx.get("tilecount")) == TILE_COUNT
+    assert int(tsx.get("tilecount")) >= TILE_COUNT  # fixed tiles plus this map's shadow tiles
     img = tsx.find("image")
     assert (int(img.get("width")), int(img.get("height"))) == (atlas.shape[1], atlas.shape[0])
     wang = tsx.find("wangsets/wangset")
@@ -81,11 +85,11 @@ def test_tiled_files(tmp_path):
     tmx = ET.parse(tmp_path / "map.tmx").getroot()
     assert (int(tmx.get("width")), int(tmx.get("height"))) == (22, 16)
     lay = tmx.findall("layer")
-    assert [l.get("name") for l in lay] == ["ground", "shadows_0", "decor_0", "cliffs_1", "top_1", "shadows_1",
-                                            "decor_1", "cliffs_2", "top_2", "shadows_2", "decor_2"]
+    assert [l.get("name") for l in lay] == ["ground", "decor_0", "shadows_0", "cliffs_1", "top_1", "decor_1",
+                                            "shadows_1", "cliffs_2", "top_2", "decor_2"]
     for l in lay:
         gids = [int(v) for v in l.find("data").text.replace("\n", "").split(",")]
-        assert len(gids) == 22 * 16 and max(gids) <= TILE_COUNT and min(gids) >= 0
+        assert len(gids) == 22 * 16 and max(gids) <= int(tsx.get("tilecount")) and min(gids) >= 0
     for name in ("tileset.png", "map.json", "preview.png"):
         assert (tmp_path / name).exists()
 
@@ -105,3 +109,12 @@ def test_decor_keeps_map_walkable(tmp_path):
         p = Plateau(H, np.where(blocked, 99, cl), np.zeros_like(H), st.astype(bool), info["cliff_rows"], info["levels"])
         assert is_walk_connected(p)
         assert not (blocked & st.astype(bool)).any()
+
+
+def test_verify_report(tmp_path):
+    """Every build writes the automatic checks; shadows are exact and stay off cliff faces."""
+    import json
+    build(STYLE, tmp_path, seed=2, rows=16, cols=22)
+    r = json.loads((tmp_path / "verify.json").read_text())
+    assert r["shadows"]["ok"] and r["walkable"]["ok"] and r["tiles"]["ok"]
+    assert (tmp_path / "verify.png").exists()

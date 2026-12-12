@@ -1,8 +1,4 @@
-"""Shadow and decoration layers for 3/4 plateau maps.
-
-Shadows: light comes from the top left, so a plateau or cliff darkens the lower surface just
-below it and just to its right. Four semi-transparent tiles cover every case: shade from the
-top edge, from the left edge, from both, and from the top-left corner only.
+"""Decoration layer for 3/4 plateau maps (shadows are in shadows.py).
 
 Decoration: 8 sprites, 4 small walk-over details (grass, clover, flowers, pebbles) and 4
 obstacles (bushes, rocks). They are drawn procedurally, or cut from a sprite sheet made by an
@@ -15,57 +11,8 @@ plateau borders stay clear.
 import numpy as np
 from PIL import Image
 
-SHADOW_KINDS = ["top", "left", "both", "corner"]
 DECOR_NAMES = ["grass", "clover", "flowers", "pebbles", "bush", "flower_bush", "boulder", "rocks"]
 DECOR_BLOCKING = [False, False, False, False, True, True, True, True]
-
-
-# ------------------------------------------------------------------ shadows
-
-
-def shadow_tiles(T: int, strength: float = 0.38, length: float = 0.42) -> list:
-    y = (np.arange(T)[:, None] + 0.5) / T
-    x = (np.arange(T)[None, :] + 0.5) / T
-
-    def fall(d):
-        k = np.clip(1 - d / length, 0, 1)
-        return k * k
-
-    top = fall(y) * np.ones_like(x)
-    left = fall(x) * np.ones_like(y)
-    corner = fall(np.sqrt(x * x + y * y))
-    out = []
-    for a in (top, left, np.maximum(top, left), corner):
-        rgba = np.zeros((T, T, 4), np.uint8)
-        rgba[..., :3] = (20, 30, 25)
-        rgba[..., 3] = np.clip(a * strength * 255, 0, 255).astype(np.uint8)
-        out.append(rgba)
-    return out
-
-
-def shadow_grid(p) -> np.ndarray:
-    """Shadow kind index per cell (-1 = none), for open surface cells."""
-    H, cl = p.height, p.cliff
-    occ = np.where(cl > 0, cl, H)  # a cliff cell stands as tall as the plateau above it
-    rows, cols = H.shape
-    out = np.full((rows, cols), -1, np.int32)
-    for y in range(rows):
-        for x in range(cols):
-            if cl[y, x] != 0:
-                continue
-            s = H[y, x]
-            top = y > 0 and occ[y - 1, x] > s
-            left = x > 0 and occ[y, x - 1] > s
-            corner = y > 0 and x > 0 and occ[y - 1, x - 1] > s
-            if top and left:
-                out[y, x] = 2
-            elif top:
-                out[y, x] = 0
-            elif left:
-                out[y, x] = 1
-            elif corner:
-                out[y, x] = 3
-    return out
 
 
 # ------------------------------------------------------------------ decoration art
