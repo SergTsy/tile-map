@@ -24,7 +24,7 @@ from .tiles34 import Painter34, draw_layers, load_style, tile_layers
 COLUMNS = 8
 
 
-def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_rows=None):
+def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_rows=None, kit=None):
     st, data = load_style(style_path)
     m = dict(data.get("map", {}))
     for key, val in (("rows", rows), ("cols", cols), ("levels", levels), ("cliff_rows", cliff_rows)):
@@ -34,8 +34,15 @@ def build(style_path, out, seed=None, rows=None, cols=None, levels=None, cliff_r
     p = pl.generate(seed=seed, **{k: v for k, v in m.items() if k in
                                   ("rows", "cols", "levels", "cliff_rows", "scale", "thresholds",
                                    "min_area", "extra_stairs", "falloff")})
-    painter = Painter34(st)
-    atlas = painter.atlas(COLUMNS)
+    kit = kit or data.get("kit")
+    if kit:  # tiles cut from a painted kit (see tilegen/kit.py)
+        from .kit import atlas_from_kit
+        kit_path = Path(kit)
+        if not kit_path.is_absolute() and not kit_path.exists():
+            kit_path = Path(style_path).parent / kit_path
+        atlas = atlas_from_kit(np.asarray(Image.open(kit_path).convert("RGB")), st.tile, COLUMNS)
+    else:
+        atlas = Painter34(st).atlas(COLUMNS)
     layers = tile_layers(p)
 
     out = Path(out)
@@ -61,6 +68,7 @@ def main(argv=None):
     ap.add_argument("--cols", type=int)
     ap.add_argument("--levels", type=int, help="number of plateau heights above the ground")
     ap.add_argument("--cliff-rows", dest="cliff_rows", type=int, help="cliff height in cells per level")
+    ap.add_argument("--kit", help="painted kit picture to cut the tiles from (see tilegen/kit.py)")
     ap.add_argument("--materials-only", action="store_true",
                     help="only write materials.png (each material repeated 3x3) to check seams and picks")
     ap.add_argument("-o", "--out", default="out/map")
@@ -73,7 +81,7 @@ def main(argv=None):
         Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8)).save(Path(a.out) / "materials.png")
         print(f"saved {Path(a.out) / 'materials.png'}: " + ", ".join(names) + " (left to right)")
         return
-    p, _, _ = build(a.style, a.out, a.seed, a.rows, a.cols, a.levels, a.cliff_rows)
+    p, _, _ = build(a.style, a.out, a.seed, a.rows, a.cols, a.levels, a.cliff_rows, a.kit)
     print(f"saved to {a.out}: {p.height.shape[1]}x{p.height.shape[0]} cells, "
           f"{int(p.stairs.sum())} stair cells, walkable area connected: {pl.is_walk_connected(p)}")
 

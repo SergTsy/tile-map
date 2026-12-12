@@ -65,7 +65,39 @@ Read `out/<name>/materials.png` (order: top_fill, top_edge, cliff, stairs, groun
 it caught an outline, background or a prop; a visible grid pattern means the patch is too varied
 or too small.
 
-## 3. Fill gaps with an image model (optional)
+## 3. Best look: a painted kit (image model)
+
+Tiles assembled from small materials look flat. For the real look, have an image model repaint
+a whole sample plateau (the "kit") and cut the tiles from it:
+
+```
+python -m tilegen.kit guide --style styles/<name>/style.json -o out/<name>/kit_guide.png
+```
+
+Give the model the guide plus the reference and ask for a repaint that keeps the layout. With
+the Magnific connector, `images_generate` (mode auto, aspect 1:1, two image references: guide
+first, reference second, count 2) worked well; `images_restyle` changed the shapes and did not.
+Prompt that worked:
+
+> Repaint the first image in the exact art style of the second image (<describe it in a few
+> words>). Keep the layout pixel-exact: same canvas, same 10x10 grid of 64px cells, every plateau
+> edge, cliff, notch and the stair in exactly the same place and size. Top-down 3/4 view. Flat
+> even ground around the plateau, no new objects, no text.
+
+Read every result and pick the one whose plateau edges sit on the 64 px grid (outer box from 64
+to 576 px on a 640 px canvas) with plain, even ground. Save it and generate:
+
+```
+python -m tilegen.tilemap --style styles/<name>/style.json --kit out/<name>/kit.png --seed 7 -o out/<name>
+```
+
+The tool resizes the kit to 640 px, keys out the ground colour (taken from the top-left cell),
+builds every tile from quarters of kit cells with the same neighbourhood, and blends each tile
+border into the kit's own pixels at a real seam, so neighbours meet. If the upload of local
+files to the image service is blocked, the guide can be published from a public repository and
+imported by URL, and the user can upload the reference themselves (Magnific: the upload widget).
+
+## 3b. Fill gaps in the materials with an image model (optional)
 
 When the reference lacks a material (often ground, water, or a second terrain) or a patch cannot
 be cut cleanly, generate one with whatever image tool this session has (for example an Adobe
